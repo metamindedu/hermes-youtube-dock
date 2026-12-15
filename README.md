@@ -2,6 +2,10 @@
 
 Open **YouTube recommendations and Shorts beside your conversation** with the existing native Browser. No address copying, manual-setup mode or beta switch.
 
+## 1.2.0
+
+On hosts with workspace navigation, **YouTube** in the sidebar or command palette opens a launcher page. It does not load YouTube until you choose a preview. The titlebar menu remains available where the host shows it. Earlier shells keep the menu and palette fallback.
+
 ## 1.1.0
 
 The manual-setup experiment from 1.1.0-beta.1 has been removed entirely: no switch, address-copy buttons, clipboard access or preference-controlled opening path. The obsolete plugin-scoped preference is removed on activation when storage is available; even if cleanup fails, its value is never read or used.
@@ -12,17 +16,17 @@ The manual-setup experiment from 1.1.0-beta.1 has been removed entirely: no swit
 
 Requires **Hermes 0.22.2 or later** and the native Desktop app.
 
-In **Capabilities → Plugins → Install from Git**, use `https://github.com/metamindedu/hermes-youtube-dock`, select the Desktop component, and explicitly select ref `v1.1.0` or the full commit from the release. If the dialog does not offer a ref field, use the CLI:
+In **Capabilities → Plugins → Install from Git**, use `https://github.com/metamindedu/hermes-youtube-dock`, select the Desktop component, and pin the full 40-character commit from the v1.2.0 release. If the dialog does not offer a ref field, use the CLI. Replace `FULL_RELEASE_COMMIT_SHA` with that commit, not the tag name:
 
 ```sh
-hermes plugins install metamindedu/hermes-youtube-dock --ref v1.1.0
+hermes plugins install metamindedu/hermes-youtube-dock --ref FULL_RELEASE_COMMIT_SHA
 ```
 
-For an immutable deployment, replace the tag with the full release commit SHA. Then **Capabilities → Plugins → Rescan** and enable **YouTube Dock** if needed. The Desktop package remains opt-in. No Python backend or runtime dependencies are needed. Catalog acceptance is separate from source publication.
+Then use **Capabilities → Plugins → Rescan** and enable **YouTube Dock** if needed. The Desktop package remains opt-in. No Python backend or runtime dependencies are needed. Catalog acceptance is separate from source publication.
 
 ## Use
 
-1. Click **▶ YouTube** in the titlebar, or select **YouTube** in the command palette.
+1. Choose **YouTube** in the sidebar or command palette, or click **▶ YouTube** in the titlebar where available.
 2. Click **Open preview** under **Recommended videos** or **Shorts**. The native Browser opens the destination immediately; there is no copy/paste setup.
 3. If you want it visible while switching chats in the same profile, right-click the Browser tab and choose **Pin to workspace**. If the menu says **Unpin from workspace**, it is already pinned; do not click that item to pin it again.
 4. Drag the tab or panel boundary to arrange the split.
@@ -60,6 +64,8 @@ Node is needed only for development tests. React tests use an explicit SDK doubl
 `docs/menu.png` is the original 1.0.0 launcher screenshot, not evidence of every current host layout or player state.
 
 ## 한국어
+
+사이드바를 지원하는 Hermes에서는 사이드바 또는 명령 팔레트의 **YouTube**로 실행 페이지를 열 수 있습니다. 미리보기를 누르기 전에는 YouTube에 접속하지 않습니다.
 
 베타 스위치·주소 복사·수동 설정 모드를 제거했습니다. **상단 YouTube → 추천 피드 또는 쇼츠 → Open preview**로 바로 엽니다. **Pin to workspace만 직접 클릭**하면 됩니다. 새 탭 생성/기존 탭 재사용은 Hermes의 기본 동작을 따르며, 매번 독점적인 새 탭을 보장하지는 않습니다. 코어나 다른 탭을 자동 조작하지 않습니다.
 

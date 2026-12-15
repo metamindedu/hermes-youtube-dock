@@ -2,10 +2,12 @@ import {
   Button, Codicon, MessageTextContent, PALETTE_AREA, Popover,
   PopoverContent, PopoverTrigger, TITLEBAR_AREAS, atom, usePluginI18n, useValue
 } from '@hermes/plugin-sdk'
+import * as workspace from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
-export const VERSION = '1.1.0'
+export const VERSION = '1.2.0'
 const ID = 'youtube-dock'
+const PAGE = '/youtube-dock'
 const menuOpen = atom(false)
 
 export const DESTINATIONS = Object.freeze([
@@ -85,6 +87,41 @@ export function Destination({ destination, t }) {
   })
 }
 
+function LaunchContent({ t }) {
+  return jsxs('div', {
+    children: [
+      jsx('p', { style: { margin: '0 0 14px', fontSize: 13, fontWeight: 600 }, children: t('subtitle') }),
+      jsx('div', {
+        style: { display: 'grid', gap: 16 },
+        children: DESTINATIONS.map(destination => jsx(Destination, { destination, t }, destination.id))
+      }),
+      jsx('p', { style: { margin: '14px 0 0', fontSize: 11, lineHeight: 1.6, color: 'var(--ui-text-tertiary)' }, children: t('hint') }),
+      jsxs('details', {
+        style: { marginTop: 12, fontSize: 11, lineHeight: 1.6, color: 'var(--ui-text-tertiary)' },
+        children: [
+          jsx('summary', { style: { cursor: 'pointer' }, children: t('title') + ' · ' + t('help') }),
+          ...['layout', 'privacy', 'pip'].map(key => jsx('p', { style: { marginBottom: 0 }, children: t(key) }, key))
+        ]
+      })
+    ]
+  })
+}
+
+function YouTubePage() {
+  const t = usePluginI18n(ID)
+  return jsx('section', {
+    'aria-label': t('menu'),
+    style: { height: '100%', minWidth: 0, overflowY: 'auto', boxSizing: 'border-box', padding: 'clamp(12px, 4%, 32px)' },
+    children: jsxs('div', {
+      style: { maxWidth: '36rem', minWidth: 0 },
+      children: [
+        jsx('h1', { style: { margin: '0 0 16px', fontSize: 22, fontWeight: 600 }, children: t('title') }),
+        jsx(LaunchContent, { t })
+      ]
+    })
+  })
+}
+
 export function YouTubeMenu() {
   const t = usePluginI18n(ID)
   const open = useValue(menuOpen)
@@ -101,25 +138,11 @@ export function YouTubeMenu() {
           children: [jsx(Codicon, { name: 'play', size: '1rem' }), 'YouTube']
         })
       }),
-      jsxs(PopoverContent, {
+      jsx(PopoverContent, {
         align: 'end', side: 'bottom', collisionPadding: 12,
         'aria-label': t('menu'),
         style: { width: 'min(360px, calc(100vw - 24px))', maxHeight: 'min(660px, calc(100vh - 100px))', overflowY: 'auto', padding: 16 },
-        children: [
-          jsx('p', { style: { margin: '0 0 14px', fontSize: 13, fontWeight: 600 }, children: t('subtitle') }),
-          jsx('div', {
-            style: { display: 'grid', gap: 16 },
-            children: DESTINATIONS.map(destination => jsx(Destination, { destination, t }, destination.id))
-          }),
-          jsx('p', { style: { margin: '14px 0 0', fontSize: 11, lineHeight: 1.6, color: 'var(--ui-text-tertiary)' }, children: t('hint') }),
-          jsxs('details', {
-            style: { marginTop: 12, fontSize: 11, lineHeight: 1.6, color: 'var(--ui-text-tertiary)' },
-            children: [
-              jsx('summary', { style: { cursor: 'pointer' }, children: t('title') + ' · ' + t('help') }),
-              ...['layout', 'privacy', 'pip'].map(key => jsx('p', { style: { marginBottom: 0 }, children: t(key) }, key))
-            ]
-          })
-        ]
+        children: jsx(LaunchContent, { t })
       })
     ]
   })
@@ -135,12 +158,20 @@ export default {
     try { ctx.storage.remove('manualPinGuide') } catch { /* Older/unavailable storage is harmless. */ }
     ctx.i18n.register(bundles)
     ctx.register({ id: 'menu', area: TITLEBAR_AREAS.right, order: 15, render: () => jsx(YouTubeMenu, {}) })
+    // Redesigned shells may hide the titlebar. Older shells without the
+    // route SDK still keep the original titlebar and palette behavior.
+    const { ROUTES_AREA, SIDEBAR_NAV_AREA, host } = workspace
+    const hasWorkspaceLauncher = Boolean(ROUTES_AREA && SIDEBAR_NAV_AREA && typeof host?.navigate === 'function')
+    if (hasWorkspaceLauncher) {
+      ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PAGE }, render: () => jsx(YouTubePage, {}) })
+      ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PAGE, label: ctx.i18n.t('title'), codicon: 'play' } })
+    }
     ctx.register({
       id: 'open-menu', area: PALETTE_AREA,
       data: {
         id: 'youtube-dock.open', label: ctx.i18n.t('palette'),
         keywords: ['youtube', '유튜브', '쇼츠', 'shorts', '추천', 'video'],
-        run: () => menuOpen.set(true)
+        run: () => hasWorkspaceLauncher ? host.navigate(PAGE) : menuOpen.set(true)
       }
     })
     ctx.onDispose(() => menuOpen.set(false))

@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 const source = await readFile(new URL('../desktop/plugin.js', import.meta.url), 'utf8')
 
 // This is a unit SDK double, not a substitute for exercising the actual Desktop.
-async function loadPlugin(locale = 'en', { saved = false, removeFails = false } = {}) {
+async function loadPlugin(locale = 'en', { saved = false, removeFails = false, workspace = {} } = {}) {
   const contributions = []
   const disposers = []
   const storageCalls = []
@@ -27,7 +27,7 @@ async function loadPlugin(locale = 'en', { saved = false, removeFails = false } 
     PopoverContent: wrap('aside'), PopoverTrigger: wrap('div'),
     atom: initial => { let value = initial; return { get: () => value, set: next => { value = next }, listen: () => () => {} } },
     host: { state: {}, notify: () => {} }, translateNow: key => key,
-    usePluginI18n: () => t, useValue: value => value.get()
+    usePluginI18n: () => t, useValue: value => value.get(), ...workspace
   }
   const ctx = {
     i18n: { register: value => { bundles = value }, t },
@@ -149,7 +149,10 @@ test('native Hermes decoder preserves and resolves both visible preview links', 
   const compiled = await build({
     entryPoints: [path.join(root, 'apps/desktop/src/lib/preview-targets.ts')],
     bundle: true, write: false, format: 'esm', platform: 'node',
-    alias: { '@': path.join(root, 'apps/desktop/src') }, logLevel: 'silent'
+    // Current decoders import fileUrlToNativePath through the workspace barrel.
+    // Resolve the actual source directly in sparse checkouts; older hosts do not import it.
+    alias: { '@': path.join(root, 'apps/desktop/src'),
+      '@hermes/shared': path.join(root, 'apps/shared/src/file-url.ts') }, logLevel: 'silent'
   })
   const encoded = Buffer.from(compiled.outputFiles[0].text).toString('base64')
   const { previewTargetFromMarkdownHref, stripPreviewTargets } = await import(`data:text/javascript;base64,${encoded}`)
@@ -158,5 +161,39 @@ test('native Hermes decoder preserves and resolves both visible preview links', 
     const markdown = plugin.module.previewMarkdown(destination.url)
     assert.equal(stripPreviewTargets(markdown), markdown, 'Controls must not be stripped as agent hand-off markers')
     assert.equal(previewTargetFromMarkdownHref(hrefOf(markdown)), destination.url)
+  }
+})
+
+test('workspace launcher registers matching routes, navigates only on demand and renders both controls', async () => {
+  const visits = []
+  const p = await loadPlugin('ko', { workspace: {
+    ROUTES_AREA: 'routes', SIDEBAR_NAV_AREA: 'sidebar', host: { navigate: path => visits.push(path) }
+  } })
+  const byArea = area => p.contributions.find(c => c.area === area)
+  assert.equal(p.module.VERSION, '1.2.0')
+  assert.equal(p.module.default.defaultEnabled, false)
+  assert.equal(byArea('sidebar').data.path, '/youtube-dock')
+  assert.equal(byArea('routes').data.path, byArea('sidebar').data.path)
+  assert.equal(byArea('sidebar').data.label, 'YouTube')
+  assert.ok(byArea('titleBar.right'))
+  const page = renderToStaticMarkup(byArea('routes').render())
+  assert.match(page, /추천 피드/)
+  assert.match(page, /쇼츠/)
+  assert.equal((page.match(/data-preview-markdown=/g) ?? []).length, 2)
+  assert.doesNotMatch(page, /<iframe|<webview|<script/)
+  assert.deepEqual(visits, [])
+  byArea('palette').data.run()
+  assert.deepEqual(visits, ['/youtube-dock'])
+  assert.match(p.render(), /data-open="false"/)
+})
+
+test('an incomplete workspace SDK keeps the legacy menu and never registers a dead link', async () => {
+  for (const omit of ['ROUTES_AREA', 'SIDEBAR_NAV_AREA', 'host']) {
+    const workspace = { ROUTES_AREA: 'routes', SIDEBAR_NAV_AREA: 'sidebar', host: { navigate: () => assert.fail() } }
+    delete workspace[omit]
+    const p = await loadPlugin('en', { workspace })
+    assert.equal(p.contributions.length, 2)
+    p.contributions.find(c => c.area === 'palette').data.run()
+    assert.match(p.render(), /data-open="true"/)
   }
 })
